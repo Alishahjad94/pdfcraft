@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { motion } from "framer-motion";
 import { FileDown, Image as ImageIcon, FileText, Zap, Shield, Sparkles } from "lucide-react";
 import Link from "next/link";
+import AdBanner from "@/components/AdBanner";
 
 export default function Home() {
   const container = {
@@ -135,6 +136,11 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Ad Banner between sections */}
+      <div className="container mx-auto px-4 py-8 max-w-4xl">
+        <AdBanner slot="LANDING_TOP" format="horizontal" className="rounded-xl overflow-hidden" />
+      </div>
+
       {/* CTA Section */}
       <section className="w-full py-32 relative overflow-hidden">
         <div className="absolute inset-0 bg-primary/5 pattern-dots pattern-white shadow-[inset_0_0_100px_rgba(9,9,11,1)]" />
@@ -156,6 +162,11 @@ export default function Home() {
           </Link>
         </motion.div>
       </section>
+
+      {/* Bottom Ad Banner */}
+      <div className="container mx-auto px-4 py-8 max-w-4xl">
+        <AdBanner slot="LANDING_BOTTOM" format="horizontal" className="rounded-xl overflow-hidden" />
+      </div>
     </div>
   );
 }

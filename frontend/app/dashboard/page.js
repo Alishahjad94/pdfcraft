@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { UploadCloud, File, Trash2, Edit, Replace, Loader2, Download } from "lucide-react";
 import api from "@/lib/api";
 import { motion } from "framer-motion";
+import AdBanner from "@/components/AdBanner";
 
 export default function Dashboard() {
   const [files, setFiles] = useState([]);
@@ -145,6 +146,9 @@ export default function Dashboard() {
           </div>
         )}
       </div>
+
+      {/* Ad Banner */}
+      <AdBanner slot="DASHBOARD_BOTTOM" format="horizontal" className="rounded-xl overflow-hidden" />
     </div>
   );
 }

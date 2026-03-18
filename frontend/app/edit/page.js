@@ -8,6 +8,7 @@ import { Loader2, Edit3, Download, ArrowLeft } from "lucide-react";
 import api from "@/lib/api";
 import Link from "next/link";
 import { motion } from "framer-motion";
+import AdBanner from "@/components/AdBanner";
 
 function EditorContent() {
   const searchParams = useSearchParams();
@@ -104,6 +105,11 @@ function EditorContent() {
           )}
         </CardContent>
       </Card>
+
+      {/* Ad Banner */}
+      <div className="mt-10">
+        <AdBanner slot="EDITOR_BOTTOM" format="horizontal" className="rounded-xl overflow-hidden" />
+      </div>
     </div>
   );
 }

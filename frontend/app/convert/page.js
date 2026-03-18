@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { UploadCloud, RefreshCw, FileImage, FileText, ArrowRight, Download, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import api from "@/lib/api";
+import AdBanner from "@/components/AdBanner";
 
 const FORMATS = {
   image: ["png", "jpg", "jpeg", "webp"],
@@ -208,6 +209,11 @@ function ConvertContent() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Ad Banner */}
+      <div className="mt-12">
+        <AdBanner slot="CONVERT_BOTTOM" format="horizontal" className="rounded-xl overflow-hidden" />
+      </div>
     </div>
   );
 }
