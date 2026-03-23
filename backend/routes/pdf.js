@@ -37,6 +37,65 @@ function savePdfAndRecord(pdfBytes, originalName, userId, parentId, suffix) {
   return { id: fileId, name: newName, size: pdfBytes.length };
 }
 
+// POST /api/pdf/edit-text — Visual text editor (white-out + redraw)
+router.post('/edit-text', optionalAuth, async (req, res) => {
+  try {
+    const { fileId, edits } = req.body;
+    if (!fileId || !edits || !Array.isArray(edits) || edits.length === 0) {
+      return res.status(400).json({ error: 'fileId and edits array are required' });
+    }
+
+    const { file, pdfDoc } = await getPdfFromFileId(fileId);
+    const pages = pdfDoc.getPages();
+    const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+
+    for (const edit of edits) {
+      const pageIndex = (edit.page || 1) - 1;
+      if (pageIndex < 0 || pageIndex >= pages.length) continue;
+      const page = pages[pageIndex];
+
+      if (edit.type === 'replace') {
+        // Draw white rectangle to cover original text
+        page.drawRectangle({
+          x: edit.x - 1,
+          y: edit.y - 2,
+          width: edit.width || 200,
+          height: edit.height || 16,
+          color: rgb(1, 1, 1), // White
+          borderWidth: 0,
+        });
+
+        // Draw new text
+        if (edit.newText) {
+          page.drawText(edit.newText, {
+            x: edit.x,
+            y: edit.y,
+            size: edit.fontSize || 12,
+            font,
+            color: rgb(0, 0, 0),
+          });
+        }
+      } else if (edit.type === 'add') {
+        // Add new text at position
+        page.drawText(edit.text || '', {
+          x: edit.x || 50,
+          y: edit.y || 50,
+          size: edit.fontSize || 12,
+          font,
+          color: rgb(0, 0, 0),
+        });
+      }
+    }
+
+    const pdfBytes = await pdfDoc.save();
+    const result = savePdfAndRecord(pdfBytes, file.original_name, req.user?.id, fileId, 'edited');
+    res.json({ message: 'PDF text edited successfully', file: result });
+  } catch (error) {
+    console.error('PDF edit-text error:', error);
+    res.status(500).json({ error: error.message || 'PDF text editing failed' });
+  }
+});
+
 // POST /api/pdf/edit
 router.post('/edit', optionalAuth, async (req, res) => {
   try {
