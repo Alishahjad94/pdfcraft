@@ -17,8 +17,8 @@ export default function Dashboard() {
     try {
       // Assuming a GET /api/files endpoint exists to fetch user's files
       const res = await api.get("/files");
-      // Fallback to empty array if response format differs
-      setFiles(Array.isArray(res.data) ? res.data : []);
+      const data = res.data.files || res.data;
+      setFiles(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error("Failed to fetch files", err);
     } finally {
@@ -110,14 +110,14 @@ export default function Dashboard() {
                 <Card className="group border-white/5 hover:border-primary/50 transition-colors bg-secondary/20">
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-base font-medium truncate pr-4">
-                      {file.filename || file.name || "Document"}
+                      {file.original_name || file.name || "Document"}
                     </CardTitle>
                     <File className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
                   <CardContent>
                     <div className="text-xs text-muted-foreground mb-4">
                       {file.size ? (file.size / 1024 / 1024).toFixed(2) + " MB" : ""} 
-                      {file.mimetype ? ` • ${file.mimetype}` : ""}
+                      {file.mime_type ? ` • ${file.mime_type}` : ""}
                     </div>
                     <div className="flex items-center space-x-2">
                       <Button variant="secondary" size="sm" className="w-full bg-white/5 hover:bg-white/10" asChild>

@@ -42,8 +42,9 @@ router.post('/create-checkout', requireAuth, async (req, res) => {
     }
 
     if (!stripe) {
+      const origin = req.headers.origin || process.env.FRONTEND_URL || 'http://localhost:3000';
       return res.json({
-        url: `http://localhost:3000/dashboard?plan=${plan}&mock_checkout=true`,
+        url: `${origin}/dashboard?plan=${plan}&mock_checkout=true`,
         message: 'Stripe not configured — mock checkout',
         mock: true
       });

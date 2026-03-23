@@ -205,13 +205,12 @@ router.post('/text-to-pdf', optionalAuth, async (req, res) => {
   }
 });
 
-// Universal endpoints
+// POST /api/convert — universal upload+convert (tells client to use by-id)
 router.post('/', optionalAuth, (req, res) => {
-  // Pass to multer logic if it has file, but actually multer needs to be configured here
-  // Instead of rewriting all logic, let's proxy it locally
-  res.status(400).json({ error: 'For file uploads to convert, please use /api/convert/by-id by uploading the file first via /api/files/upload' });
+  res.status(400).json({ error: 'Upload the file first via /api/files/upload, then use /api/convert/by-id' });
 });
 
+// POST /api/convert/by-id — universal conversion by file ID
 router.post('/by-id', optionalAuth, async (req, res) => {
   try {
     const { fileId, format } = req.body;
@@ -220,26 +219,99 @@ router.post('/by-id', optionalAuth, async (req, res) => {
     const file = prepareGet('SELECT * FROM files WHERE id = ?', [fileId]);
     if (!file) return res.status(404).json({ error: 'File not found' });
 
-    // Rudimentary router logic based on src and target formats
-    const isImage = file.mime_type.startsWith('image/');
+    const isImage = file.mime_type && file.mime_type.startsWith('image/');
     const isPdf = file.mime_type === 'application/pdf';
+    const isText = file.mime_type && file.mime_type.startsWith('text/');
 
+    // PDF → Text
     if (isPdf && format === 'txt') {
-      // Mock call to /pdf-to-text logic
-      req.url = '/pdf-to-text';
-      return router.handle(req, res);
-    } else if (isPdf && ['png', 'jpg', 'jpeg', 'webp'].includes(format)) {
-      req.url = '/pdf-to-image';
-      req.body.format = format;
-      return router.handle(req, res);
-    } else if (isImage && format === 'pdf') {
-      req.url = '/image-to-pdf';
-      return router.handle(req, res);
+      const dataBuffer = fs.readFileSync(file.file_path);
+      const data = await pdfParse(dataBuffer);
+      const textBuffer = Buffer.from(data.text, 'utf-8');
+      const outputName = file.original_name.replace('.pdf', '.txt');
+      const result = saveFileAndRecord(textBuffer, outputName, 'text/plain', req.user?.id, fileId);
+      return res.json({ message: 'PDF converted to text', file: result });
     }
 
-    res.status(400).json({ error: 'Unsupported conversion path for this file type' });
+    // PDF → Image
+    if (isPdf && ['png', 'jpg', 'jpeg', 'webp'].includes(format)) {
+      const dataBuffer = fs.readFileSync(file.file_path);
+      const data = await pdfParse(dataBuffer);
+      const textPreview = (data.text || 'PDF Content').substring(0, 500);
+      const width = 816, height = 1056;
+      const lines = textPreview.split('\n').slice(0, 35);
+      const tspans = lines.map((line, i) =>
+        `<tspan x="40" dy="${i === 0 ? 0 : 18}">${escapeXml(line.substring(0, 90))}</tspan>`
+      ).join('');
+      const svgContent = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
+        <rect width="100%" height="100%" fill="white"/>
+        <text x="40" y="60" font-family="sans-serif" font-size="13" fill="#333">${tspans}</text>
+      </svg>`;
+      const outputFormat = format === 'jpg' ? 'jpeg' : format;
+      const imageBuffer = await sharp(Buffer.from(svgContent)).toFormat(outputFormat, { quality: 90 }).toBuffer();
+      const mimeType = `image/${outputFormat === 'jpeg' ? 'jpeg' : format}`;
+      const outputName = file.original_name.replace(/\.[^.]+$/, `.${format}`);
+      const result = saveFileAndRecord(imageBuffer, outputName, mimeType, req.user?.id, fileId);
+      return res.json({ message: `PDF converted to ${format.toUpperCase()}`, file: result });
+    }
+
+    // Image → PDF
+    if (isImage && format === 'pdf') {
+      const imageBytes = fs.readFileSync(file.file_path);
+      const pdfDoc = await PDFDocument.create();
+      let image;
+      if (file.mime_type === 'image/png') {
+        image = await pdfDoc.embedPng(imageBytes);
+      } else if (file.mime_type === 'image/jpeg' || file.mime_type === 'image/jpg') {
+        image = await pdfDoc.embedJpg(imageBytes);
+      } else {
+        const pngBytes = await sharp(imageBytes).png().toBuffer();
+        image = await pdfDoc.embedPng(pngBytes);
+      }
+      const { width: w, height: h } = image.scale(1);
+      const page = pdfDoc.addPage([w, h]);
+      page.drawImage(image, { x: 0, y: 0, width: w, height: h });
+      const pdfBytes = await pdfDoc.save();
+      const outputName = file.original_name.replace(/\.[^.]+$/, '.pdf');
+      const result = saveFileAndRecord(Buffer.from(pdfBytes), outputName, 'application/pdf', req.user?.id, fileId);
+      return res.json({ message: 'Image converted to PDF', file: result });
+    }
+
+    // Image → Image (PNG↔JPG↔WEBP)
+    if (isImage && ['png', 'jpg', 'jpeg', 'webp'].includes(format)) {
+      const imageBytes = fs.readFileSync(file.file_path);
+      const outputFormat = format === 'jpg' ? 'jpeg' : format;
+      const imageBuffer = await sharp(imageBytes).toFormat(outputFormat, { quality: 90 }).toBuffer();
+      const mimeType = `image/${outputFormat === 'jpeg' ? 'jpeg' : format}`;
+      const outputName = file.original_name.replace(/\.[^.]+$/, `.${format}`);
+      const result = saveFileAndRecord(imageBuffer, outputName, mimeType, req.user?.id, fileId);
+      return res.json({ message: `Image converted to ${format.toUpperCase()}`, file: result });
+    }
+
+    // Text → PDF
+    if (isText && format === 'pdf') {
+      const content = fs.readFileSync(file.file_path, 'utf-8');
+      const pdfDoc = await PDFDocument.create();
+      const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+      const fontSize = 12, margin = 50, lineHeight = fontSize * 1.5;
+      const textLines = content.split('\n');
+      let page = pdfDoc.addPage([612, 792]);
+      let yPos = 792 - margin;
+      for (const line of textLines) {
+        if (yPos < margin + lineHeight) { page = pdfDoc.addPage([612, 792]); yPos = 792 - margin; }
+        page.drawText(line.substring(0, 100), { x: margin, y: yPos, size: fontSize, font, color: rgb(0, 0, 0) });
+        yPos -= lineHeight;
+      }
+      const pdfBytes = await pdfDoc.save();
+      const outputName = file.original_name.replace(/\.[^.]+$/, '.pdf');
+      const result = saveFileAndRecord(Buffer.from(pdfBytes), outputName, 'application/pdf', req.user?.id, fileId);
+      return res.json({ message: 'Text converted to PDF', file: result });
+    }
+
+    res.status(400).json({ error: `Unsupported conversion: ${file.mime_type} → ${format}` });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    console.error('Conversion error:', error);
+    res.status(500).json({ error: error.message || 'Conversion failed' });
   }
 });
 

@@ -71,12 +71,7 @@ export default function Login() {
                 />
               </div>
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
                   <label className="text-sm font-medium leading-none text-foreground" htmlFor="password">Password</label>
-                  <Link href="/forgot-password" className="text-xs text-muted-foreground hover:text-primary">
-                    Forgot Password?
-                  </Link>
-                </div>
                 <Input 
                   id="password" 
                   type="password" 

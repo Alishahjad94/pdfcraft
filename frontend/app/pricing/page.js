@@ -9,7 +9,7 @@ import { motion } from "framer-motion";
 export default function Pricing() {
   const [loading, setLoading] = useState(false);
 
-  const handleCheckout = async (priceId) => {
+  const handleCheckout = async (plan) => {
     setLoading(true);
     try {
       const token = localStorage.getItem("token");
@@ -18,9 +18,11 @@ export default function Pricing() {
         return;
       }
       
-      const res = await api.post("/payments/create-checkout-session", { priceId });
+      const res = await api.post("/payments/create-checkout", { plan });
       if (res.data.url) {
         window.location.href = res.data.url;
+      } else if (res.data.mock) {
+        alert("Stripe not configured yet. In production, you'd be redirected to checkout.");
       }
     } catch (err) {
       console.error(err);
@@ -127,7 +129,7 @@ export default function Pricing() {
               
               <CardFooter className="pt-8 relative z-10 hidden sm:flex">
                 <Button 
-                  onClick={() => plan.primary && handleCheckout(plan.priceId)}
+                  onClick={() => plan.primary && handleCheckout('pro')}
                   disabled={loading && plan.primary}
                   variant={plan.primary ? "default" : "outline"} 
                   className={`w-full h-12 text-md ${
